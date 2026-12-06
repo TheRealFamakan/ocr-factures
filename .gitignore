@@ -1,0 +1,32 @@
+# Environnements et secrets
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+
+# Données et poids de modèles (les échantillons restent versionnables)
+data/*
+!data/echantillons/
+data/echantillons/*
+!data/echantillons/.gitkeep
+models/*
+!models/.gitkeep
+m2_detection/modeles/*
+!m2_detection/modeles/.gitkeep
+
+# Frontend
+node_modules/
+.next/
+out/
+application/frontend/.env.local
+application/frontend/.env.local.*
+!application/frontend/.env.local.example
+
+# Résultats et caches
+*.log
+.pytest_cache/
+coverage/
+htmlcov/

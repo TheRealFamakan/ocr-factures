@@ -1,0 +1,6 @@
+# Dépendances communes et utilitaires image/PDF.
+python-dotenv>=1.0,<2
+PyYAML>=6,<7
+Pillow>=10,<12
+PyMuPDF>=1.24,<2
+pytest>=8,<9

@@ -1,0 +1,5 @@
+# Sélection des implémentations du pipeline (à compléter lors de leur intégration).
+m1_nettoyage: null
+m2_detection: null
+m3_lecture: null
+m4_extraction: regles
