@@ -63,16 +63,20 @@ def trouver_total(lignes):
     return None, "rien_trouve"
 
 def trouver_fournisseur(lignes):
-    candidates = [l.strip() for l in lignes[:8] if len(re.sub(r"[^A-Za-z]", "", l)) >= 3]
-    for l in candidates:
+    candidates = [
+        (i, l.strip()) for i, l in enumerate(lignes[:8])
+        if len(re.sub(r"[^A-Za-z]", "", l)) >= 3
+    ]
+    for _, l in candidates:
         if re.search(MOTS_SOCIETE, l.lower()):
             fournisseur = l
             break
     else:
         fournisseur = None
     if fournisseur is None:
-        for l in candidates:
-            if not any(m in l.lower() for m in MOTS_IGNORES):
+        for i, l in candidates:
+            suivante = lignes[i + 1] if i + 1 < len(lignes) else ""
+            if not any(m in l.lower() for m in MOTS_IGNORES) and not _est_nom_personne(l, suivante):
                 fournisseur = l
                 break
     if fournisseur is None:
@@ -80,27 +84,71 @@ def trouver_fournisseur(lignes):
 
     fournisseur = re.sub(r"\(?\s*\d{4,}\s*-\s*[A-Za-z0-9]+\s*\)?", "", fournisseur).strip()
     i = next((index for index, ligne in enumerate(lignes)
-              if fournisseur.split(" & ")[0].strip() in ligne.strip()), -1)
-    if i >= 0 and fournisseur.rstrip().endswith("&") and i + 1 < len(lignes):
-        suite = lignes[i + 1].strip()
-        if suite and not re.search(r"\d|company\s+no|br\s+no|telephone|tel\b", suite, re.I):
+              if _normaliser_nom(ligne) == _normaliser_nom(fournisseur)), -1)
+    if i >= 0:
+        consommees = 1
+        while i + consommees < len(lignes):
+            precedente = fournisseur.lower()
+            suite = lignes[i + consommees].strip()
+            bas = suite.lower()
+            si_ouvert = precedente.count("(") > precedente.count(")")
+            continuation = (
+                fournisseur.rstrip().endswith(("&", "("))
+                or si_ouvert
+                or re.match(
+                    r"^(?:enterprise|enterprises|sdn\b|bhd\b|bnd\b|s\s*/\s*b\b|"
+                    r"ltd\b|limited\b|plc\b|inc\b|corp\b|company\b|holdings\b|"
+                    r"group\b|resources\b|trading\b|industries\b)",
+                    bas,
+                )
+            )
+            if (not continuation or not suite
+                    or re.fullmatch(r"\(?\s*\d{4,}\s*-?\s*[A-Za-z]?\s*\)?", suite)
+                    or re.match(r"^(?:no\b|lot\b|tel\b|telephone\b|phone\b|fax\b|gst\b|"
+                                r"company\s+no\b|br\s+no\b|date\b|doc(?:ument)?\s+no\b)", bas)
+                    or re.search(r"\d", suite)):
+                break
             fournisseur = f"{fournisseur} {suite}"
+            consommees += 1
+            if fournisseur.count("(") <= fournisseur.count(")"):
+                break
+    fournisseur = re.sub(r"^dwne?r(?=\s+by\s+.*\bs\s*/\s*b\b)", "OWNER", fournisseur, flags=re.I)
     return re.sub(r"\s+", " ", fournisseur).strip()
+
+
+def _est_nom_personne(ligne, suivante):
+    mots = re.findall(r"[A-Za-z]+", ligne)
+    return (
+        len(mots) == 3
+        and bool(re.fullmatch(r"[A-Z][A-Z .'-]*", ligne.strip()))
+        and not re.search(MOTS_SOCIETE, ligne.lower())
+        and (len(re.findall(r"[A-Za-z]+", suivante)) >= 4 or "&" in suivante)
+        and not re.search(r"\d{4,}\s*-?\s*[A-Za-z]?\s*$", suivante)
+    )
+
+
+def _normaliser_nom(ligne):
+    ligne = re.sub(r"\(?\s*\d{4,}\s*-\s*[a-z0-9]+\s*\)?", "", ligne, flags=re.I)
+    return re.sub(r"\s+", " ", ligne.strip()).lower()
 
 
 def trouver_adresse(lignes, fournisseur):
     if not fournisseur:
         return None
-    nettoye = re.sub(r"\s+", " ", fournisseur.strip()).lower()
+    nettoye = _normaliser_nom(fournisseur)
     i = None
     lignes_fournisseur = 1
     for index, ligne in enumerate(lignes):
-        candidat = re.sub(r"\s+", " ", ligne.strip()).lower()
-        candidat = re.sub(r"\(?\s*\d{4,}\s*-\s*[a-z0-9]+\s*\)?", "", candidat).strip()
+        candidat = _normaliser_nom(ligne)
         if candidat and (nettoye == candidat or nettoye.startswith(candidat + " ")):
             i = index
-            if nettoye.startswith(candidat + " "):
-                lignes_fournisseur = 2
+            cumul = candidat
+            while index + lignes_fournisseur < len(lignes):
+                suite = _normaliser_nom(lignes[index + lignes_fournisseur])
+                if not suite or not nettoye.startswith(cumul + " " + suite):
+                    break
+                cumul = f"{cumul} {suite}"
+                lignes_fournisseur += 1
             break
     if i is None:
         return None

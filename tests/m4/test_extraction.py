@@ -96,6 +96,42 @@ def test_fournisseur_sans_numero_et_recolle_sur_deux_lignes():
     assert resultat["adresse"] == "NO. 12, JALAN MAJU"
 
 
+def test_fournisseur_ne_prend_pas_le_nom_de_personne():
+    resultat = extraire(
+        "s6",
+        "TAN WOON YANN\nINDAH GIFT & HOME DECO\n27\nTAMAN JOHOR JAYA\n",
+    )
+    assert resultat["fournisseur"] == "INDAH GIFT & HOME DECO"
+
+
+def test_fournisseur_recolle_plusieurs_lignes_de_raison_sociale():
+    resultat = extraire(
+        "s7",
+        "AIK HUAT HARDWARE\nENTERPRISE (SETIA\nALAM) SDN BHD\n"
+        "822737-X\nNO. 17-G\n(X) U13/X\n",
+    )
+    assert resultat["fournisseur"] == "AIK HUAT HARDWARE ENTERPRISE (SETIA ALAM) SDN BHD"
+    assert resultat["adresse"].startswith("NO. 17-G")
+
+
+def test_fournisseur_reconnait_le_suffixe_malaisien_s_sur_b():
+    resultat = extraire(
+        "s8",
+        "BREWERY TAP\nDWNER BY CASTLE BLUE S/B\n(1035693-T)\nGST NO: 002108047360\n",
+    )
+    assert resultat["fournisseur"] == "OWNER BY CASTLE BLUE S/B"
+
+
+def test_fournisseur_malaisien_sans_suffixe_corporatif():
+    resultat = extraire("s9", "PERNIAGAAN ZHENG HUI\nJM0325955-V\nNO.59 JALAN PERMAS 9/5\n")
+    assert resultat["fournisseur"] == "PERNIAGAAN ZHENG HUI"
+
+
+def test_fournisseur_a_quatre_mots_n_est_pas_pris_pour_une_personne():
+    resultat = extraire("s10", "YHM AEON TEBRAU CITY\nS117\nAEON TEBRAU CITY\n")
+    assert resultat["fournisseur"] == "YHM AEON TEBRAU CITY"
+
+
 def test_adresse_sarrete_aux_identifiants_et_telephone():
     for borne in ("COMPANY NO: 519537-X", "BR NO: 519537-X", "TELEPHONE: 0123456789"):
         resultat = extraire("s3", f"BOOK TA HARDWARE\n12, JALAN MAJU\n{borne}\nSUITE INTERDITE")

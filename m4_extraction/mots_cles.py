@@ -24,7 +24,7 @@ REGEX_NUMERO = re.compile(
     r"(?:facture|invoice|bill|receipt|check|ticket|nota|inv)\b\s*(?:n\s*[°o]\.?|no\.?|num[ée]ro|number|#)?[\s:#\-]*([A-Za-z0-9][A-Za-z0-9\-/]{2,})",
     re.I)
 
-MOTS_SOCIETE = r"\b(sdn|bhd|bnd|ltd|limited|plc|inc|corp|co|company|enterprise|enterprises|trading|restaurant|store|stores|mart|market|supermarket|cafe|bakery|shop|pharmacy|hardware|stationery|resources|industries|holdings|services|food|kopitiam|sarl)\b"
+MOTS_SOCIETE = r"\b(sdn|bhd|bnd|s\s*/\s*b|ltd|limited|plc|inc|corp|co|company|enterprise|enterprises|trading|perniagaan|restaurant|store|stores|mart|market|supermarket|cafe|bakery|shop|pharmacy|hardware|stationery|resources|industries|holdings|services|food|kopitiam|sarl|(?:o|d)wner\s+by)\b"
 
 MOTS_IGNORES = ["tax invoice", "invoice", "receipt", "cash bill", "duplicate", "original", "copy", "welcome", "thank"]
 
