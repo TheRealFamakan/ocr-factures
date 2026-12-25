@@ -1,8 +1,9 @@
 """Règles métier : total (5 méthodes), fournisseur, adresse, devise, numéro de facture, HT, TVA."""
 import re
 
-from .mots_cles import (DEVISES, MOTS_A_EVITER, MOTS_CARTE, MOTS_CASH, MOTS_FIN_ADRESSE, MOTS_IGNORES,
-                        MOTS_SOCIETE, REGEX_CHANGE, REGEX_NUMERO, REGEX_TOTAL)
+from .mots_cles import (DEVISES, MOTS_CARTE, MOTS_CASH, MOTS_FIN_ADRESSE, MOTS_IGNORES,
+                        MOTS_SOCIETE, MOTS_SOCIETE_FORMELLE, REGEX_CHANGE, REGEX_NUMERO, REGEX_TOTAL,
+                        total_a_eviter)
 from .nettoyage_texte import dernier_nombre, nettoyer_nombre, nombres_dans, recoller
 from .position import bande_droite
 
@@ -23,7 +24,7 @@ def trouver_total(lignes):
     # 1. ligne 'TOTAL' (sans sous-total, remise, taxe...)
     for i, ligne in enumerate(lignes):
         bas = ligne.lower()
-        if REGEX_TOTAL.search(bas) and not any(m in bas for m in MOTS_A_EVITER):
+        if REGEX_TOTAL.search(bas) and not total_a_eviter(bas):
             v = valeur_apres(lignes, i)
             if v and not (v < 1000 and plus_grand >= 10000):    # valeur minuscule = quantité
                 return v, "ligne_total"
@@ -34,10 +35,16 @@ def trouver_total(lignes):
         bas = l.lower()
         if REGEX_CHANGE.search(bas):
             rendu = dernier_nombre(l) if rendu is None else rendu
-        elif any(m in bas for m in MOTS_CASH):
+        elif any(re.search(rf"\b{re.escape(m)}\b", bas) for m in MOTS_CASH):
             cash = dernier_nombre(l) if cash is None else cash
     if cash and rendu is not None and cash - rendu > 0:
         return cash - rendu, "cash_moins_monnaie"
+
+    for ligne in lignes:
+        if re.match(r"^\s*to\s*:\s*(?:rm\b)?", ligne, re.I):
+            v = dernier_nombre(ligne)
+            if v:
+                return v, "montant_du"
 
     # 3. ligne 'sous-total'
     for i, ligne in enumerate(lignes):
@@ -68,15 +75,22 @@ def trouver_fournisseur(lignes):
         if len(re.sub(r"[^A-Za-z]", "", l)) >= 3
     ]
     for _, l in candidates:
-        if re.search(MOTS_SOCIETE, l.lower()):
+        if not _est_meta_adresse(l) and re.search(MOTS_SOCIETE_FORMELLE, l.lower()):
             fournisseur = l
             break
     else:
         fournisseur = None
     if fournisseur is None:
+        for _, l in candidates:
+            if (not _est_meta_adresse(l) and not re.search(r"\d", l)
+                    and re.search(MOTS_SOCIETE, l.lower())):
+                fournisseur = l
+                break
+    if fournisseur is None:
         for i, l in candidates:
             suivante = lignes[i + 1] if i + 1 < len(lignes) else ""
-            if not any(m in l.lower() for m in MOTS_IGNORES) and not _est_nom_personne(l, suivante):
+            if (not _est_meta_adresse(l) and not any(m in l.lower() for m in MOTS_IGNORES)
+                    and not _est_nom_personne(l, suivante)):
                 fournisseur = l
                 break
     if fournisseur is None:
@@ -85,8 +99,19 @@ def trouver_fournisseur(lignes):
     fournisseur = re.sub(r"\(?\s*\d{4,}\s*-\s*[A-Za-z0-9]+\s*\)?", "", fournisseur).strip()
     i = next((index for index, ligne in enumerate(lignes)
               if _normaliser_nom(ligne) == _normaliser_nom(fournisseur)), -1)
+    lignes_prefixees = 0
+    if i > 0 and re.match(
+        r"^(?:sdn\b|bhd\b|bnd\b|s\s*/\s*b\b|ltd\b|limited\b|plc\b|inc\b|corp\b|enterprise\b)",
+        fournisseur,
+        re.I,
+    ):
+        precedente = lignes[i - 1].strip()
+        if precedente and not _est_meta_adresse(precedente) and not _est_code_enregistrement(precedente):
+            fournisseur = f"{precedente} {fournisseur}"
+            i -= 1
+            lignes_prefixees = 1
     if i >= 0:
-        consommees = 1
+        consommees = 1 + lignes_prefixees
         while i + consommees < len(lignes):
             precedente = fournisseur.lower()
             suite = lignes[i + consommees].strip()
@@ -123,6 +148,8 @@ def _est_nom_personne(ligne, suivante):
         and bool(re.fullmatch(r"[A-Z][A-Z .'-]*", ligne.strip()))
         and not re.search(MOTS_SOCIETE, ligne.lower())
         and (len(re.findall(r"[A-Za-z]+", suivante)) >= 4 or "&" in suivante)
+        and not _est_meta_adresse(suivante)
+        and not _est_debut_adresse(suivante)
         and not re.search(r"\d{4,}\s*-?\s*[A-Za-z]?\s*$", suivante)
     )
 
@@ -130,6 +157,43 @@ def _est_nom_personne(ligne, suivante):
 def _normaliser_nom(ligne):
     ligne = re.sub(r"\(?\s*\d{4,}\s*-\s*[a-z0-9]+\s*\)?", "", ligne, flags=re.I)
     return re.sub(r"\s+", " ", ligne.strip()).lower()
+
+
+def _est_code_enregistrement(ligne):
+    return bool(re.fullmatch(
+        r"\(?\s*(?:[a-z]{1,4}\d{4,}[a-z0-9]*(?:\s*-\s*[a-z0-9]+)?|"
+        r"\d{4,}(?:\s*-\s*[a-z0-9]+|[a-z]))\s*\)?",
+        ligne.strip(),
+        re.I,
+    ))
+
+
+def _est_meta_adresse(ligne):
+    return bool(re.match(
+        r"^\s*\(?\s*(?:(?:co[\s.]*)?(?:reg|registration)\b|co\s+(?:no|number)\b|"
+        r"company\s+(?:no|number)\b|br\s+(?:no|number)\b|brn(?:\s+(?:no|number))?\b|"
+        r"site\s*(?:no|number)?\s*:|gst(?:\s+(?:no|id|reg))?\b)",
+        ligne,
+        re.I,
+    ))
+
+
+def _est_debut_adresse(ligne):
+    return bool(re.match(
+        r"^\s*(?:no(?:\b|[.\s]*\d)|lot\b|jalan\b|jln\b|road\b|street\b|st\b|suite\b|unit\b|"
+        r"block\b|floor\b|level\b|po\s+box\b|taman\b|kawasan\b|autoroute\b|"
+        r"[a-z](?:-[a-z0-9]+)+\b|[a-z]?\d+[a-z0-9/-]*\b)",
+        ligne,
+        re.I,
+    ))
+
+
+def _est_contexte_lieu(ligne, fournisseur):
+    return bool(re.search(
+        r"\b(?:plaza|mall|tower|building|industrial|business\s+park|complex|centre|center)\b",
+        ligne,
+        re.I,
+    ))
 
 
 def trouver_adresse(lignes, fournisseur):
@@ -154,13 +218,25 @@ def trouver_adresse(lignes, fournisseur):
         return None
     debut = i + lignes_fournisseur
     morceaux = []
-    for l in lignes[debut:debut + 7]:
+    contexte_lieu = []
+    adresse_commencee = False
+    for l in lignes[debut:debut + 12]:
         bas = l.lower()
-        if re.fullmatch(r"\(?\s*\d{4,}\s*-?\s*[A-Za-z]?\s*\)?", l.strip()):
+        if _est_code_enregistrement(l):
             continue
-        if re.match(r"^\s*\(?\s*(?:co[\s.]*)?(?:reg|registration)\b", bas):
+        if _est_meta_adresse(bas):
+            if adresse_commencee:
+                break
             continue
-        if re.search(MOTS_FIN_ADRESSE, bas):
+        if not adresse_commencee:
+            if _est_debut_adresse(l):
+                morceaux.extend(contexte_lieu)
+                adresse_commencee = True
+                morceaux.append(l.strip())
+            elif _est_contexte_lieu(l, fournisseur):
+                contexte_lieu.append(l.strip())
+            continue
+        if re.search(MOTS_FIN_ADRESSE, bas) or re.fullmatch(r"[+().:/\-\d\s]{8,}", l.strip()):
             break
         morceaux.append(l.strip())
     return " ".join(morceaux) if morceaux else None

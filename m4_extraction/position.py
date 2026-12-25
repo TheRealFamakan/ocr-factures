@@ -2,7 +2,7 @@
 Idée : on prend le mot TOTAL et le nombre le plus proche à sa droite, à la même hauteur."""
 import re
 
-from .mots_cles import MOTS_A_EVITER, REGEX_TOTAL
+from .mots_cles import REGEX_TOTAL, total_a_eviter
 from .nettoyage_texte import nombres_dans, recoller
 
 def geom_region(r):
@@ -56,9 +56,17 @@ def voisin_a_eviter(regions, label):
 def trouver_total_position(regions):
     """Cherche les mots 'TOTAL' et lit le nombre à leur droite. Prend le dernier (ou 'GRAND TOTAL')."""
     trouves = []
-    for r in sorted(regions, key=lambda r: r.get("reading_order", 0)):
+    ordre = sorted(regions, key=lambda r: r.get("reading_order", 0))
+    resume_taxes = [
+        r.get("reading_order", 0) for r in ordre
+        if re.search(r"\b(?:gst|tax|vat)\s+summary\b", r["text"], re.I)
+    ]
+    debut_resume_taxes = min(resume_taxes) if resume_taxes else None
+    for r in ordre:
         t = r["text"].lower()
-        if REGEX_TOTAL.search(t) and not any(m in t for m in MOTS_A_EVITER) and not voisin_a_eviter(regions, r):
+        if debut_resume_taxes is not None and r.get("reading_order", 0) > debut_resume_taxes:
+            continue
+        if REGEX_TOTAL.search(t) and not total_a_eviter(t) and not voisin_a_eviter(regions, r):
             v = valeur_a_droite(regions, r)
             if v is None:
                 nombres = nombres_dans(recoller(r["text"]))
