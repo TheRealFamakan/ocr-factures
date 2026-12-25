@@ -158,6 +158,8 @@ def trouver_adresse(lignes, fournisseur):
         bas = l.lower()
         if re.fullmatch(r"\(?\s*\d{4,}\s*-?\s*[A-Za-z]?\s*\)?", l.strip()):
             continue
+        if re.match(r"^\s*\(?\s*(?:co[\s.]*)?(?:reg|registration)\b", bas):
+            continue
         if re.search(MOTS_FIN_ADRESSE, bas):
             break
         morceaux.append(l.strip())

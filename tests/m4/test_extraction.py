@@ -141,6 +141,17 @@ def test_adresse_sarrete_aux_identifiants_et_telephone():
     assert resultat["adresse"] is None
 
 
+def test_adresse_ignore_la_ligne_company_registration():
+    resultat = extraire(
+        "s11",
+        "MR D.T.Y. (JOHOR) SDN BHD\n(CO.REG : 933109-X)\n"
+        "LOT 1851-A & 1851-B\nKAWASAN PERINDUSTRIAN BALAKONG\n"
+        "43300 SERI KEMBANGAN\n(MR DIY TESCO TERBAU)\n",
+    )
+    assert resultat["adresse"].startswith("LOT 1851-A & 1851-B")
+    assert "MR DIY TESCO TERBAU" in resultat["adresse"]
+
+
 def test_total_myr_arrondi_au_multiple_de_cinq_sen():
     resultat = extraire("s5", "BOOK TA HARDWARE\nTOTAL 60.31 MYR")
     assert resultat["total_ttc"] == 60.3
