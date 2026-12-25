@@ -1,18 +1,23 @@
-export interface ChampFacture {
-  valeur?: string | number | null;
-  confiance?: number | null;
-  valide?: boolean | null;
-  avertissements?: string[];
+export interface LigneAchat {
+  designation: string | null;
+  qte: number | null;
+  prix_unitaire: number | null;
+  montant: number | null;
 }
 
 export interface FactureExtraite {
-  numero_facture?: ChampFacture;
-  date?: ChampFacture;
-  fournisseur?: ChampFacture;
-  ice?: ChampFacture;
-  montant_ht?: ChampFacture;
-  montant_tva?: ChampFacture;
-  montant_ttc?: ChampFacture;
-  devise?: ChampFacture;
-  avertissements?: string[];
+  doc_id: string;
+  fournisseur: string | null;
+  adresse: string | null;
+  numero_facture: string | null;
+  date: string | null;
+  devise: string | null;
+  total_ht: number | null;
+  tva_taux: number | null;
+  tva_montant: number | null;
+  total_ttc: number | null;
+  methode_total: string | null;
+  needs_review: boolean;
+  warnings: string[];
+  lignes: LigneAchat[];
 }
