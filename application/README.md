@@ -1,5 +1,16 @@
 # Application OCR
 
+Le pipeline utilise P1 (OpenCV), P2 (DBNet via docTR) et P3 (TrOCR). Les modèles
+préentraînés P2 et P3 sont téléchargés automatiquement au premier traitement ;
+l'inférence fonctionne sur CPU mais peut prendre du temps.
+
+Installer les dépendances depuis la racine du dépôt :
+
+```powershell
+python -m pip install -r pipeline\requirements.txt
+python -m pip install -r application\backend\requirements.txt
+```
+
 Depuis la racine du dépôt, lancer le backend :
 
 ```powershell
@@ -15,5 +26,4 @@ npm run dev
 
 Le backend écoute sur `http://localhost:8000` et le frontend sur
 `http://localhost:3000`. Copier `application/frontend/.env.local.example` vers
-`.env.local` si l'adresse de l'API doit être changée. P1, P2 et P3 sont
-actuellement simulés; la réponse l'indique et demande une vérification.
+`.env.local` si l'adresse de l'API doit être changée.

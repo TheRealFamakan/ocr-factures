@@ -14,8 +14,6 @@ def traiter_image(chemin_image: str) -> dict:
     regions = organiser(regions)
     texte = texte_depuis_regions(regions)
     resultat = extraire(Path(chemin_image).stem, texte, regions or None)
-    resultat["needs_review"] = True
-    resultat["warnings"].insert(
-        0, "P1, P2 et P3 sont simulés : leurs modules ne sont pas implémentés."
-    )
+    if not regions:
+        resultat["warnings"].insert(0, "Aucun texte OCR n'a été reconnu dans l'image.")
     return resultat

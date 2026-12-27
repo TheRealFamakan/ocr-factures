@@ -42,16 +42,20 @@ MOTS_SOCIETE_FORMELLE = (
     r"(?:o|d)wner\s+by)\b"
 )
 
-MOTS_IGNORES = ["tax invoice", "invoice", "receipt", "cash bill", "duplicate", "original", "copy", "welcome", "thank"]
+MOTS_IGNORES = [
+    "tax invoice", "invoice", "facture", "receipt", "cash bill", "duplicate",
+    "original", "copy", "welcome", "thank",
+]
 
 MOTS_FIN_ADRESSE = (
     r"\b(tel|telephone|phone|fax|gst|doc|document|invoice|receipt|date|cashier|table|"
     r"bill|slip|reg|company\s+(?:no|number)|br\s+(?:no|number)|no\s*:|order|time|"
-    r"facture|ice|if|rc|client|devis|outlet|careline|session|st\s+id)\b"
+    r"facture|ice|if|rc|client|devis|outlet|careline|session|st\s+id|description|"
+    r"qty|quantity|price|prix|amount|sub\s*total|sous[\s-]*total|total)\b"
 )
 
 METHODES_FIABLES = ("position_total", "ligne_total", "montant_du")
 
 # devise : (code, expression régulière). MYR = ringgit malaisien (SROIE), IDR = rupiah (CORD)
 DEVISES = [("MAD", r"\bmad\b|\bdhs?\b"), ("MYR", r"\brm\b|\bmyr\b"), ("IDR", r"\brp\b|\bidr\b"),
-           ("EUR", r"€|\beur\b|\beuros?\b"), ("USD", r"\$|\busd\b")]
+           ("EUR", r"€|\beur\b|\beuros?\b|\b\d+(?:[.,]\d{2})?\s+e\b"), ("USD", r"\$|\busd\b")]

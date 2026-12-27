@@ -179,6 +179,11 @@ def _est_meta_adresse(ligne):
 
 
 def _est_debut_adresse(ligne):
+    if re.fullmatch(r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}", ligne.strip()):
+        return False
+    if (len(re.sub(r"\D", "", ligne)) >= 8
+            and re.fullmatch(r"\+?[\d\s()./-]+", ligne.strip())):
+        return False
     return bool(re.match(
         r"^\s*(?:no(?:\b|[.\s]*\d)|lot\b|jalan\b|jln\b|road\b|street\b|st\b|suite\b|unit\b|"
         r"block\b|floor\b|level\b|po\s+box\b|taman\b|kawasan\b|autoroute\b|"
