@@ -17,18 +17,27 @@ def _png_bytes():
     return contenu.getvalue()
 
 
-def test_extract_renvoie_le_resultat_mock():
+def test_extract_renvoie_le_resultat_du_pipeline(monkeypatch):
     fichier = UploadFile(
         filename="recu.png",
         file=BytesIO(_png_bytes()),
         headers=Headers({"content-type": "image/png"}),
     )
+    resultat_attendu = {
+        "doc_id": "recu",
+        "fournisseur": "SOCIETE ATLAS",
+        "total_ttc": 540.0,
+        "needs_review": False,
+        "warnings": [],
+    }
+    monkeypatch.setattr(
+        "application.backend.routes.traiter_image",
+        lambda _chemin: dict(resultat_attendu),
+    )
 
     resultat = asyncio.run(extract(fichier))
 
-    assert resultat["doc_id"].endswith("recu")
-    assert resultat["needs_review"] is True
-    assert any("simulés" in warning for warning in resultat["warnings"])
+    assert resultat == resultat_attendu
 
 
 def test_extract_refuse_un_fichier_qui_n_est_pas_une_image():

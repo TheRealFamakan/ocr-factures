@@ -161,6 +161,23 @@ def test_fournisseur_ne_prend_pas_le_nom_de_personne():
     assert resultat["fournisseur"] == "INDAH GIFT & HOME DECO"
 
 
+def test_facture_francaise_ignore_le_titre_et_le_telephone_comme_adresse():
+    resultat = extraire(
+        "s22",
+        "FACTURE\nCélia Naudin\nFacture n°12345\n06/01/25\n"
+        "123-456-7890\nhello@example.com\n123 Anywhere St, Amy City\n"
+        "Sous total 4 650 E\nTVA 20% 930 E\nTotal TTC 5 580 E\n",
+    )
+    assert resultat["fournisseur"] == "Célia Naudin"
+    assert resultat["adresse"] == "123 Anywhere St, Amy City"
+    assert resultat["numero_facture"] == "12345"
+    assert resultat["date"] == "2025-01-06"
+    assert resultat["devise"] == "EUR"
+    assert (resultat["total_ht"], resultat["tva_taux"], resultat["tva_montant"], resultat["total_ttc"]) == (
+        4650.0, 20.0, 930.0, 5580.0
+    )
+
+
 def test_fournisseur_recolle_plusieurs_lignes_de_raison_sociale():
     resultat = extraire(
         "s7",
