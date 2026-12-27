@@ -1,4 +1,3 @@
-
 """
 P3 - Lecture OCR avec TrOCR.
 
@@ -6,7 +5,7 @@ Fonction principale :
     lire_regions(image_nettoyee, regions)
 
 Entree :
-    - image_nettoyee : chemin ou image BGR nettoyee par P1.
+    - image_nettoyee : chemin ou image BGR nettoyee par P1 (la meme que celle donnee a P2).
     - regions : liste de dictionnaires contenant les quadrilateres de P2.
 
 Sortie :
@@ -214,6 +213,7 @@ def _charger_trocr():
     """
     Charge TrOCR une seule fois.
     Le modèle est téléchargé automatiquement depuis Hugging Face.
+    Retourne une fonction : liste de crops BGR -> [(texte, confiance)].
     """
 
     import torch
@@ -231,15 +231,20 @@ def _charger_trocr():
 
     modele = VisionEncoderDecoderModel.from_pretrained(
         NOM_MODELE
-    ).to(device)
+    ).to(device).eval()
 
-    modele.eval()
+    # Certaines versions de transformers n'initialisent pas ces poids : on les recalcule.
+    for m in modele.modules():
+        if type(m).__name__ == "TrOCRSinusoidalPositionalEmbedding":
+            n, dim = m.weights.shape
+            m.weights = m.get_embedding(n, dim, m.padding_idx).to(device)
+
+    pad = modele.generation_config.pad_token_id
+    pad = processor.tokenizer.pad_token_id if pad is None else pad
 
     def reconnaitre(crops):
         images_pil = [
-            Image.fromarray(
-                cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-            )
+            Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
             for crop in crops
         ]
 
@@ -253,21 +258,39 @@ def _charger_trocr():
                 entrees,
                 max_new_tokens=48,
                 num_beams=1,
-                do_sample=False
+                do_sample=False,
+                output_scores=True,
+                return_dict_in_generate=True
             )
 
         textes = processor.batch_decode(
-            sorties,
+            sorties.sequences,
             skip_special_tokens=True
         )
 
-        # Score indicatif : confiance non calibrée.
-        # Pour rester compatible avec les différentes versions
-        # de Transformers, le champ confidence est ici facultatif.
+        # Confiance = probabilité moyenne des mots générés (entre 0 et 1)
+        log_probs = torch.stack(
+            [torch.log_softmax(s.float(), dim=-1) for s in sorties.scores],
+            dim=1
+        )
+        tokens = sorties.sequences[:, -log_probs.shape[1]:]
+        choisis = log_probs.gather(2, tokens.unsqueeze(-1)).squeeze(-1)
+        masque = (tokens != pad).float()
+        confiances = torch.exp(
+            (choisis * masque).sum(1) / masque.sum(1).clamp(min=1)
+        )
+
         return [
-            (texte.strip(), 0.0)
-            for texte in textes
+            (texte.strip(), float(c))
+            for texte, c in zip(textes, confiances.cpu())
         ]
+
+    # Contrôle : un texte connu doit être relu correctement, sinon les poids sont mal chargés
+    test = np.full((70, 330, 3), 255, np.uint8)
+    cv2.putText(test, "TOTAL 12500", (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 2)
+    lu = reconnaitre([test])[0][0]
+    if "TOTAL" not in lu.upper() and "12500" not in lu:
+        raise RuntimeError(f"TrOCR produit une sortie aberrante ({lu!r}) : poids mal chargés")
 
     print("[P3] TrOCR chargé.")
 
@@ -357,8 +380,11 @@ def lire_regions(
 
     Retour
     ------
-    Liste de dictionnaires contenant :
+    Liste triée par ordre de lecture de dictionnaires contenant :
         text, quad, row_id, reading_order, confidence.
+    Les régions invalides (hors image, dégénérées, crop noir) sont ignorées.
+    Le texte est celui de TrOCR : souvent en MAJUSCULES, et "," / "." peuvent
+    être confondus dans les montants.
     """
 
     if not isinstance(batch_size, int) or batch_size <= 0:
@@ -447,7 +473,7 @@ def lire_regions(
             ],
             "row_id": int(rang),
             "reading_order": int(ordre),
-            "confidence": float(confiance)
+            "confidence": round(float(confiance), 4)
         })
 
     resultats.sort(key=lambda x: x["reading_order"])
